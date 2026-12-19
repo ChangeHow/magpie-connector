@@ -1,7 +1,9 @@
 import { isDeepStrictEqual } from 'node:util';
-import { basename, dirname, isAbsolute } from 'node:path';
-import { binding, listen, load, save } from '../bridge.js';
-import { readUsage, readLimits } from '../usage.js';
+import { isAbsolute, join } from 'node:path';
+import { mkdir } from 'node:fs/promises';
+import { createHmac } from 'node:crypto';
+import { listen, load, save } from '../bridge.js';
+import { readUsage } from '../usage.js';
 import { id, inventory } from './models.js';
 
 export function gateway(value) {
@@ -19,25 +21,39 @@ const info = { id, name: 'Magpie Connector', activation: 'auto', integrationID: 
 export default {
   id,
   async setup(ctx) {
-    const dir = ctx.options?.dataDir;
-    if (!dir || !isAbsolute(dir) || basename(dir) !== id || basename(dirname(dir)) !== 'guest-data') return;
+    const root = process.env.OPENCHAMBER_PLUGIN_SECRETS_DIR;
+    if (!root || !isAbsolute(root)) return;
+    const dir = join(root, 'guest-data', id);
+    await mkdir(dir, { recursive: true, mode: 0o700 });
     const controller = new AbortController();
     const { signal } = controller;
-    let config = await load(dir, 'gateway.json') ?? {};
+    const options = ctx.options ?? {};
+    const key = typeof options.apiKey === 'string' ? options.apiKey.trim() : '';
+    let url, warning;
+    try { url = gateway(options.gatewayURL ?? 'http://127.0.0.1:3425/v1'); }
+    catch { warning = '请在 Plugin options 中填写 HTTPS 网关地址，本机可使用 HTTP。'; }
+    if (!key || /[\s\x00-\x1f]/.test(key)) warning = '请前往 Settings → Extensions → Magpie Connector → Plugin options 设置 Gateway URL 和 API Key。';
+    const previous = await load(dir, 'gateway.json');
+    const binding = target => createHmac('sha256', key).update(target).digest('hex');
+    if (!warning && previous?.url && previous.url !== url && previous.binding === binding(previous.url)) {
+      warning = '网关已更换，请先清除旧 API Key，再填写新网关的 Key。';
+    }
+    if (!key && previous) await save(dir, 'gateway.json', {});
+    const configured = !warning;
+    if (configured) await save(dir, 'gateway.json', { url, binding: binding(url) });
     let prefs = await load(dir, 'models.json') ?? {};
     let current = { info, models: [] };
-    let routes = new Set(), models = [], sourceConnection, limits, warning;
+    let routes = new Set(), models = [], sourceConnection;
     await ctx.integration.transform(editor => {
       editor.method.update({ integrationID: id, method: { type: 'key', label: 'Magpie gateway key' } });
       editor.update(id, item => { item.name = info.name; });
     });
     await ctx.provider.transform(editor => editor.add(current));
 
-    async function active() {
+    async function matchingConnection() {
       const connection = await ctx.integration.connection.active(id);
       const credential = connection && await ctx.integration.connection.resolve(connection);
-      if (credential?.type === 'key') return { connection, key: credential.key };
-      return {};
+      if (credential?.type === 'key' && credential.key === key) return connection;
     }
 
     async function publish() {
@@ -55,7 +71,7 @@ export default {
         enabled.push({ ...model, name: override?.name || model.name, limit });
       }
       const next = sourceConnection
-        ? { info: { ...info, settings: { baseURL: config.url } }, models: enabled, sourceConnection }
+        ? { info: { ...info, settings: { baseURL: url } }, models: enabled, sourceConnection }
         : { info, models: [] };
       if (signal.aborted || isDeepStrictEqual(current, next)) return;
       current = next;
@@ -64,21 +80,13 @@ export default {
 
     async function clear(message) {
       routes.clear();
-      limits = sourceConnection = undefined;
+      sourceConnection = undefined;
       warning = message;
       await publish();
     }
 
-    async function refresh(input) {
-      let url = config.url;
-      let { key, connection } = await active();
-      if (input) {
-        try { url = gateway(input.url); } catch { return { error: '请填写 HTTPS 网关地址，本机可使用 HTTP。' }; }
-        key = input.key?.trim();
-        if (!key || /[\s\x00-\x1f]/.test(key)) return { error: '请输入有效的 API Key。' };
-      } else if (!key || !url || binding(url, key) !== config.binding) {
-        return clear(url ? '凭据已变更，请重新连接。' : '');
-      }
+    async function refresh() {
+      if (!configured) return;
       let next;
       try {
         const response = await fetch(`${url}/models`, {
@@ -87,7 +95,6 @@ export default {
         });
         if ([401, 403].includes(response.status)) {
           const error = `网关拒绝访问（${response.status}），请检查 Key 和模型权限。`;
-          if (input) return { error };
           return clear(error);
         }
         if (!response.ok) throw Error();
@@ -95,27 +102,21 @@ export default {
         next = new Set(data.map(m => m.id).filter(s => typeof s === 'string' &&
           /^codex\/[\w.-]+$/.test(s) && !s.includes(key)));
       } catch {
-        if (input) return { error: '无法获取模型，请检查网关地址和网络。' };
-        warning = '刷新失败，保留上次获取的模型。';
+        warning = sourceConnection ? '刷新失败，保留上次获取的模型。' : '无法获取模型，请检查网关地址和网络。';
         return;
       }
       if (signal.aborted) return;
-      if (input) {
-        if ((await active()).key !== key) {
-          await clear('正在更换连接。');
-          await ctx.integration.connect.key({ integrationID: id, key });
-        }
-        const saved = await active();
-        if (saved.key !== key) return { error: '请在 Providers 选择新保存的 Key，再重新连接。' };
-        connection = saved.connection;
-        config = { url, binding: binding(url, key) };
-        await save(dir, 'gateway.json', config);
+      let connection = await matchingConnection();
+      if (!connection) {
+        await ctx.integration.connect.key({ integrationID: id, key });
+        connection = await matchingConnection();
+        if (!connection) return clear('请在 Providers 选择与 Plugin options 一致的凭据后刷新。');
       }
+      if (signal.aborted) return;
       routes = next;
       sourceConnection = connection;
       warning = '';
       await publish();
-      limits = await readLimits(url, key);
     }
 
     async function edit(input) {
@@ -141,30 +142,22 @@ export default {
     }
 
     async function handle(path, input) {
-      if (path === '/usage') {
-        const { key } = await active();
-        return readUsage(config.url, key && config.url && binding(config.url, key) === config.binding ? key : null);
-      }
       if (path === '/catalog') return publish();
       if (path === '/credential') {
-        const { key } = await active();
-        if (key && config.url && binding(config.url, key) === config.binding && sourceConnection) return;
-        return refresh();
+        if (sourceConnection && !await matchingConnection()) await clear('凭据已变更，请检查 Plugin options 后刷新。');
+        return;
       }
-      const result = path === '/connect' ? await refresh(input) :
-        path === '/refresh' ? await refresh() : path === '/edit' ? await edit(input) : null;
+      const result = path === '/refresh' ? await refresh() : path === '/edit' ? await edit(input) : null;
       if (result?.error) return result;
-      const { key } = await active();
-      const connected = Boolean(sourceConnection && key && binding(config.url, key) === config.binding);
-      return { connected, url: config.url, warning, limits: connected ? limits : null,
-        suffix: connected && key.length > 8 ? key.slice(-4) : '',
-        models: connected ? models.map(({ id, name, limit }) => ({ id, name, limit,
+      return { connected: Boolean(sourceConnection), warning,
+        models: sourceConnection ? models.map(({ id, name, limit }) => ({ id, name, limit,
           alias: prefs[id]?.name, context: prefs[id]?.context, hidden: prefs[id]?.hidden,
         })) : [] };
     }
 
     let queue = Promise.resolve();
     function run(path, input) {
+      if (path === '/usage') return readUsage(url, configured ? key : null);
       const task = queue.then(() => !signal.aborted && handle(path, input));
       queue = task.catch(() => { if (!signal.aborted) console.warn('Magpie sync failed'); });
       return task;

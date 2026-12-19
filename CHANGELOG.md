@@ -1,3 +1,8 @@
+# 1.2.1
+
+- Gateway URL 和 API Key 移至扩展详情的 Plugin options。升级后请在此重新填写，原有模型偏好继续保留。
+- 扩展页只管理模型，修复 Chromium 沙箱拦截模型编辑提交的问题。用量保留在侧栏和 Settings → Usage。
+
 # 1.2.0
 
 - 支持从 OpenChamber 的 Git 源安装和更新。

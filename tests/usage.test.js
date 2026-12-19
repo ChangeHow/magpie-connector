@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readUsage, readLimits } from '../usage.js';
+import { readUsage } from '../usage.js';
 
 const base = 'https://gateway.example/v1';
 const today = { calls: 7, input: 123, output: 45, cost: 0.12345, unpriced: 2 };
@@ -86,25 +86,4 @@ test('preserves quotas on ledger failure and never returns upstream identifiers 
   assert.equal(failed.ok, false);
   assert.doesNotMatch(JSON.stringify(failed), /secret/);
   assert.equal((await readUsage(base, '')).configured, false);
-});
-
-test('reads explicit gateway limits without exposing other fields', async () => {
-  const result = await readLimits(`${base}/`, 'secret', async (url, options) => {
-    assert.equal(url, `${base}/magpie/limit`);
-    assert.equal(options.headers.authorization, 'Bearer secret');
-    assert.equal(options.redirect, 'error');
-    return response({ heldTo: ['models', 'accounts'], models: ['codex/*'], limited: false,
-      quotas: true, quotaProviders: ['codex'], account: 'person@example.com', key: 'secret' });
-  });
-  assert.deepEqual(result, { quotas: true, models: ['codex/*'], accountsRestricted: true, limited: false });
-});
-
-test('limits preserve unknown values and failures do not throw', async () => {
-  const unknown = { quotas: null, models: [], accountsRestricted: null, limited: null };
-  assert.deepEqual(await readLimits(base, '', () => { throw new Error('unexpected'); }), unknown);
-  assert.deepEqual(await readLimits(base, 'secret', async () => { throw new Error('secret'); }), unknown);
-  assert.deepEqual(await readLimits(base, 'secret', async () => response({}, 403)), unknown);
-  assert.deepEqual(await readLimits(base, 'secret', async () => response({
-    heldTo: [], models: ['codex/*', 'secret', 'person@example.com'], limited: 'false', quotas: 1,
-  })), { ...unknown, models: ['codex/*'], accountsRestricted: false });
 });

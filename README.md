@@ -1,10 +1,10 @@
 # Magpie Connector
 
-在 OpenChamber 中使用 [Magpie](https://usemagpie.ai) 网关的 Codex 模型，查看 Key 权限和用量。此项目为独立社区扩展。
+在 OpenChamber 中使用 [Magpie](https://usemagpie.ai) 网关的 Codex 模型，管理模型并查看用量。此项目为独立社区扩展。
 
 [从 Git 安装](#从-git-安装) · [模型与额度](#模型与额度) · [侧栏和 Usage 设置](#侧栏和-usage-设置)
 
-![Magpie Connector 扩展页显示网关账户、Key 权限和可用模型](docs/screenshots/extension.webp)
+![Magpie Connector 扩展页显示可用模型及上下文上限](docs/screenshots/extension.webp)
 
 截图使用模拟网关和示例数据。实际模型、权限和额度取决于你的 Key。
 
@@ -18,32 +18,33 @@
    https://github.com/ChangeHow/magpie-connector.git
    ```
 
-2. 审核并启用 OpenCode 插件和本地服务。服务可读取 `magpie-connector` 的凭据，用于原生 Usage。安装包已经构建完成。
-3. 从 **Extension pages → Magpie Connector** 打开扩展页。首次打开会自动配置服务数据目录，无需手填。
-4. 输入 **Gateway URL** 和 **API Key**，点击 **Connect**。例如 `https://gateway.example.com/v1`。省略 `/v1` 时会自动补全。本机可使用 `http://127.0.0.1:3425/v1`，其他地址需要 HTTPS。地址相对于运行 OpenCode 的机器。
+2. 审核并启用 OpenCode 插件和本地服务。在 **Settings → Extensions → Magpie Connector → Plugin options** 中，先填写 **Gateway URL**，再填写 **API Key**。按回车或移开焦点保存每个字段。需要支持秘密存储的 OCB 内置 OpenCode 环境。
+3. 插件自动获取模型。在 **Extension pages → Magpie Connector** 查看和管理模型，在 **Settings → Usage** 查看用量。
 
-只连接可信网关。验证通过的 Key 由 OpenCode 管理。更换地址时需要重新输入 Key。扩展数据目录保存网关地址、凭据匹配摘要和模型偏好。升级会保留该目录，移除扩展可能清除这些设置。要撤销访问，请同步检查 Providers 中保存的凭据，并在网关端撤销 Key。
+![扩展详情的 Plugin options 中提供 Gateway URL 和 API Key](docs/screenshots/options.webp)
+
+只连接可信网关，例如 `https://gateway.example.com/v1`。省略 `/v1` 时会自动补全。本机可使用 `http://127.0.0.1:3425/v1`，其他地址需要 HTTPS。地址相对于运行 OpenCode 的机器。
+
+**从 1.2.0 升级**：在 Plugin options 重新填写地址和 Key。已有模型偏好继续保留。更换网关前先清除旧 Key，再保存新地址和新 Key。
+
+OpenChamber 将 Key 作为秘密选项保存。网关验证通过后，插件还会将 Key 保存到 OpenCode 原生凭据中，供模型请求使用。清除选项会停止注册模型，但不会删除 Providers 中的凭据。要撤销访问，请一并清理对应凭据，并在网关端撤销 Key。
 
 # 模型与额度
 
-- 连接后读取 `/v1/models` 和 `/v1/magpie/limit`。仅注册 `codex/` 路由。Fast、Ultrafast 和推理选项取决于本地 OpenAI 模型目录。新路由暂用保守的通用参数。
+- 插件读取 `/v1/models`，仅注册 `codex/` 路由。Fast、Ultrafast 和推理选项取决于本地 OpenAI 模型目录。新路由暂用保守的通用参数。
 - 每 10 分钟刷新模型，也可在扩展页手动刷新。用眼睛按钮隐藏或恢复模型，设置按钮可调整名称和上下文。隐藏后该模型停止在此插件中注册，可能影响使用该模型的会话。恢复默认可清除名称和上下文覆盖。
-- 扩展页首次展开「额度与今日用量」时才读取统计。侧栏原生 Usage 独立刷新。若找不到卡片，请在 Usage 设置中启用 Magpie Connector。
-- **未开放 Quotas** 表示无法查询订阅额度和重置时间。扩展页此时只显示权限提示，侧栏 Usage 仍可显示有权读取的今日统计。可请管理员在 Magpie 的 Gateway keys 中为此 Key 开启 Quotas。Key 预算与订阅额度独立。
-- **权限未知** 表示网关没有提供相应信息。401 或 403 时请检查 Key 和访问范围。若插件未就绪，请确认已启用服务和插件，并使用由 OCB 管理的 OpenCode。
+- 401 或 403 时请检查 Key 和访问范围。未开放 Quotas 时，原生 Usage 仍可显示有权读取的今日统计。可请管理员在 Magpie 的 Gateway keys 中为此 Key 开启 Quotas。
 
 参阅 Magpie 的[额度说明](https://usemagpie.ai/docs/zh/quota)与[用量说明](https://usemagpie.ai/docs/zh/usage)。
 
 <details>
-<summary>查看扩展页的额度、权限和模型设置截图</summary>
+<summary>查看模型设置、隐藏模型和窄窗口截图</summary>
 
-| 展开额度与今日用量 | Key 未开放 Quotas |
-| --- | --- |
-| ![展开后显示 5 小时和周额度、重置时间及今日统计](docs/screenshots/extension-usage.webp) | ![未开放 Quotas 时仅显示一行权限提示](docs/screenshots/extension-limited.webp) |
+![编辑模型显示名称和上下文上限](docs/screenshots/extension-editor.webp)
 
 | 自定义名称、上下文及隐藏模型 | 窄窗口 |
 | --- | --- |
-| ![隐藏已改名的模型后，仍保留 300K 上下文设置](docs/screenshots/extension-hidden.webp) | ![窄窗口下按行展示账户权限](docs/screenshots/extension-narrow.webp) |
+| ![隐藏已改名的模型后，仍保留 300K 上下文设置](docs/screenshots/extension-hidden.webp) | ![窄窗口中的模型列表](docs/screenshots/extension-narrow.webp) |
 
 </details>
 

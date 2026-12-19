@@ -1,6 +1,6 @@
 {
   "name": "magpie-connector",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -35,10 +35,19 @@
         "entry": "plugin",
         "options": [
           {
-            "id": "dataDir",
+            "id": "gatewayURL",
             "type": "string",
-            "label": "Service data directory",
-            "description": "Managed automatically. Open Magpie Connector in Extension pages to connect and manage models."
+            "label": "Gateway URL",
+            "default": "http://127.0.0.1:3425/v1",
+            "description": "Use a trusted HTTPS gateway or local loopback. Clear the API Key before switching gateways."
+          },
+          {
+            "id": "apiKey",
+            "type": "string",
+            "secret": true,
+            "label": "API Key",
+            "placeholder": "Magpie Gateway Key",
+            "description": "Stored by OpenChamber. Models load automatically after saving."
           }
         ]
       },
@@ -50,9 +59,7 @@
         ]
       },
       "quota": {
-        "providers": [
-          "magpie-connector"
-        ]
+        "providers": []
       }
     }
   }

@@ -8,30 +8,8 @@
 </head>
 <body>
   <main>
-    <header><img src="../magpie.svg" alt=""><h1>Magpie Connector</h1><span id="state"></span></header>
-    <div class="line"><h2>网关账户</h2><div id="actions"></div></div>
-    <p id="message" role="status">正在读取连接状态…</p>
-    <form id="connect" hidden>
-      <label>Gateway URL<input name="url" type="url" required placeholder="http://127.0.0.1:3425/v1"></label>
-      <label>API Key<input name="key" type="password" required autocomplete="off" placeholder="Magpie Gateway Key"></label>
-      <footer><small>Key 由 OpenCode 保存。仅连接你信任的网关。</small><button>Connect</button></footer>
-    </form>
-    <section id="account" hidden>
-      <div class="identity">
-        <span id="keyIcon"></span>
-        <div><strong id="key"></strong><code id="gateway"></code></div>
-        <small id="validity"></small>
-      </div>
-      <div class="grid">
-        <div><small>允许的模型</small><span id="routes"></span></div>
-        <div><small>账户范围</small><span id="accounts"></span></div>
-        <div><small>Key 预算</small><span id="budget"></span></div>
-      </div>
-      <div id="unavailable" hidden>额度与今日用量 <small class="warn">此 Key 未开放 Quotas</small></div>
-      <details id="details"><summary>额度与今日用量 <small id="permission"></small></summary>
-        <div id="usage"></div>
-      </details>
-    </section>
+    <header><img src="../magpie.svg" alt=""><h1>Magpie Connector</h1><div id="actions"></div></header>
+    <p id="message" role="status">正在读取模型…</p>
     <div id="models" hidden>
       <div class="line"><h2>可用模型 <small id="count"></small></h2><div id="bulk"></div></div>
       <div id="list"></div>

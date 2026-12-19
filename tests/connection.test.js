@@ -10,6 +10,16 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { call } from '../bridge.js';
 import plugin, { gateway } from '../plugin/index.js';
 
+test('only native plugin options collect the URL and secret', async () => {
+  const { openchamber: { contributes } } = JSON.parse(await readFile('package.json', 'utf8'));
+  const fields = contributes.opencodePlugin.options;
+  assert.deepEqual(fields.map(field => field.id), ['gatewayURL', 'apiKey']);
+  assert.equal(fields[1].secret, true);
+  assert.equal(fields[1].default, undefined);
+  assert.deepEqual(contributes.quota.providers, []);
+  assert.doesNotMatch(await readFile(contributes.page.entry, 'utf8'), /<form|type="password"/i);
+});
+
 test('normalizes gateway URLs and rejects unsafe credential destinations', () => {
   assert.equal(gateway('https://example.org/proxy/'), 'https://example.org/proxy/v1');
   assert.equal(gateway('http://127.0.0.1:3425/v1/'), 'http://127.0.0.1:3425/v1');
@@ -18,7 +28,7 @@ test('normalizes gateway URLs and rejects unsafe credential destinations', () =>
   }
 });
 
-test('service and plugin pair the active credential with a gateway across reloads', async t => {
+test('plugin options bind credentials to a gateway and retain model preferences across reloads', async t => {
   const root = await mkdtemp(join(tmpdir(), 'magpie-test-'));
   const dir = join(root, 'guest-data', 'magpie-connector');
   await mkdir(dir, { recursive: true, mode: 0o700 });
@@ -29,21 +39,19 @@ test('service and plugin pair the active credential with a gateway across reload
     t.after(() => server.close());
     return `http://127.0.0.1:${server.address().port}`;
   };
-  let status = 200, hits = [], opts = {}, key, current;
+  const previousRoot = process.env.OPENCHAMBER_PLUGIN_SECRETS_DIR;
+  process.env.OPENCHAMBER_PLUGIN_SECRETS_DIR = root;
+  t.after(() => {
+    if (previousRoot === undefined) delete process.env.OPENCHAMBER_PLUGIN_SECRETS_DIR;
+    else process.env.OPENCHAMBER_PLUGIN_SECRETS_DIR = previousRoot;
+  });
+  let status = 200, hits = [], key, current;
   const keyValue = 'synthetic-credential';
   const url = await listen(createServer(async (req, res) => {
     const send = data => res.end(JSON.stringify(data));
-    if (req.url === '/service/call') {
-      let body = '';
-      for await (const part of req) body += part;
-      const { method, input } = JSON.parse(body);
-      if (method === 'opencodePlugin.setOptions') opts = input.options;
-      return send({ result: { options: opts } });
-    }
     hits.push(req.url);
     if (req.headers.authorization !== `Bearer ${keyValue}`) res.statusCode = 401;
     else if (req.url === '/v1/models') res.statusCode = status;
-    else if (req.url === '/v1/magpie/limit') return send({ quotas: false });
     else if (req.url === '/v1/magpie/quotas') res.statusCode = 403;
     else return send({ calls: 3, cost: 1 });
     send({ data: [{ id: 'codex/demo' }] });
@@ -54,7 +62,7 @@ test('service and plugin pair the active credential with a gateway across reload
   reserve.close();
   const proc = spawn(process.execPath, ['service.js'], { env: {
     ...process.env, OPENCHAMBER_SERVICE_PORT: String(port), OPENCHAMBER_SERVICE_TOKEN: 'fixture',
-    OPENCHAMBER_SERVICE_DATA_DIR: dir, OPENCHAMBER_HOST_CALLBACK_URL: url,
+    OPENCHAMBER_SERVICE_DATA_DIR: dir,
   } });
   t.after(() => proc.kill());
   const post = async (path, data = {}, token = 'fixture') => {
@@ -68,9 +76,9 @@ test('service and plugin pair the active credential with a gateway across reload
     await delay(25);
   }
   assert.equal(await post('/status', {}, 'wrong'), 401);
-  assert.deepEqual(await post('/status'), { starting: true });
+  assert.match((await post('/status')).error, /Plugin options/);
   const ctx = {
-    options: opts,
+    options: { gatewayURL: url },
     integration: { transform() {}, connect: { key: input => { key = input.key; } },
       connection: { active: () => key && { type: 'credential', id: 'demo' }, resolve: () => ({ type: 'key', key }) } },
     model: { list: () => ({ data: [] }) },
@@ -79,21 +87,22 @@ test('service and plugin pair the active credential with a gateway across reload
   };
   let close = await plugin.setup(ctx);
   t.after(() => close());
-  const state = await post('/connect', { url, key: keyValue });
+  assert.match((await post('/status')).warning, /Plugin options/);
+  assert.ok((await post('/connect', { url, key: keyValue })).error);
+  assert.deepEqual(hits, []);
+  close();
+  ctx.options.apiKey = keyValue;
+  close = await plugin.setup(ctx);
+  const state = await post('/status');
   assert.equal(state.connected, true);
-  assert.equal(state.limits.quotas, false);
-  assert.deepEqual(hits, ['/v1/models', '/v1/magpie/limit']);
+  assert.deepEqual(hits, ['/v1/models']);
+  assert.ok(!JSON.stringify(current()).includes(keyValue));
   assert.ok(!JSON.stringify(state).includes(keyValue));
   assert.ok(!(await readFile(join(dir, 'gateway.json'), 'utf8')).includes(keyValue));
-  assert.match((await post('/connect', { url, key: 'invalid' })).error, /401/);
   assert.equal(key, keyValue);
-  assert.match((await post('/usage')).usage.windows.today.valueLabel, /3 calls/);
-  const quota = credential => post('/quota', { v: 1, method: 'usage.read',
-    input: { credentials: { 'magpie-connector': { type: 'api', key: credential } } } });
-  assert.equal((await quota(key)).data.ok, true);
-  const before = hits.length;
-  assert.equal((await quota('another-key')).data.configured, false);
-  assert.equal(hits.length, before);
+  assert.ok((await post('/usage')).error);
+  const quota = () => post('/quota', { v: 1, method: 'usage.read', input: { credentials: {} } });
+  assert.match((await quota()).data.usage.windows.today.valueLabel, /3 calls/);
   await post('/edit', { id: 'codex/demo', name: 'Custom', context: 100000 });
   await post('/edit', { id: '*', hidden: true });
   assert.equal(current().models.length, 0);
@@ -108,4 +117,16 @@ test('service and plugin pair the active credential with a gateway across reload
   status = 401;
   assert.equal((await post('/refresh')).connected, false);
   assert.equal(current().models.length, 0);
+  close();
+  const before = hits.length;
+  ctx.options.gatewayURL = `${url}/different`;
+  close = await plugin.setup(ctx);
+  assert.match((await post('/status')).warning, /网关已更换/);
+  assert.equal((await quota()).data.configured, false);
+  close();
+  delete ctx.options.apiKey;
+  close = await plugin.setup(ctx);
+  assert.equal((await post('/status')).connected, false);
+  assert.equal((await quota()).data.configured, false);
+  assert.equal(hits.length, before);
 });

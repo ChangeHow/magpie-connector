@@ -1,11 +1,8 @@
 import { createServer, request } from 'node:http';
-import { randomBytes, createHmac } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-
-// A changed credential must be explicitly paired with its gateway again.
-export const binding = (url, key) => createHmac('sha256', key).update(url).digest('hex');
 
 export async function save(dir, name, value) {
   const file = join(dir, name);

@@ -103,21 +103,3 @@ export async function readUsage(baseURL, key, fetchImpl = fetch) {
     usage: { windows },
   };
 }
-
-export async function readLimits(baseURL, key, fetchImpl = fetch) {
-  const unknown = { quotas: null, models: [], accountsRestricted: null, limited: null };
-  if (!key) return unknown;
-  const { data } = await getJSON(baseURL, '/magpie/limit', key, fetchImpl);
-  if (!data || typeof data !== 'object' || Array.isArray(data)) return unknown;
-  return {
-    quotas: typeof data.quotas === 'boolean' ? data.quotas : null,
-    models: Array.isArray(data.models)
-      ? data.models.filter((model) => typeof model === 'string'
-        && /^[a-z0-9][a-z0-9._*-]*(?:\/[a-z0-9][a-z0-9._*-]*|\/\*)?$/i.test(model)
-        && !model.includes(key))
-      : [],
-    accountsRestricted: Array.isArray(data.heldTo) && data.heldTo.every((item) => typeof item === 'string')
-      ? data.heldTo.includes('accounts') : null,
-    limited: typeof data.limited === 'boolean' ? data.limited : null,
-  };
-}
