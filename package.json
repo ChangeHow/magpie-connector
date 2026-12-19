@@ -1,6 +1,6 @@
 {
   "name": "magpie-connector",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -39,7 +39,7 @@
             "type": "string",
             "label": "Gateway URL",
             "default": "http://127.0.0.1:3425/v1",
-            "description": "Use a trusted HTTPS gateway or local loopback. Clear the API Key before switching gateways."
+            "description": "HTTP or HTTPS gateway URL. Clear the API Key before switching gateways."
           },
           {
             "id": "apiKey",

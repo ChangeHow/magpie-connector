@@ -1,3 +1,7 @@
+# 1.2.2
+
+- 允许通过 HTTP 连接任意域名或 IP 地址的网关，保留 HTTPS 支持。
+
 # 1.2.1
 
 - Gateway URL 和 API Key 移至扩展详情的 Plugin options。升级后请在此重新填写，原有模型偏好继续保留。

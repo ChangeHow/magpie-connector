@@ -8,8 +8,7 @@ import { id, inventory } from './models.js';
 
 export function gateway(value) {
   const url = new URL(value.trim());
-  const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
-  if (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) throw Error();
+  if (!['http:', 'https:'].includes(url.protocol)) throw Error();
   if (url.username || url.password || url.search || url.hash) throw Error();
   const base = url.href.replace(/\/+$/, '');
   return base.endsWith('/v1') ? base : `${base}/v1`;
@@ -31,7 +30,7 @@ export default {
     const key = typeof options.apiKey === 'string' ? options.apiKey.trim() : '';
     let url, warning;
     try { url = gateway(options.gatewayURL ?? 'http://127.0.0.1:3425/v1'); }
-    catch { warning = '请在 Plugin options 中填写 HTTPS 网关地址，本机可使用 HTTP。'; }
+    catch { warning = '请在 Plugin options 中填写完整的 HTTP 或 HTTPS 网关地址，不要包含凭据、查询参数或片段。'; }
     if (!key || /[\s\x00-\x1f]/.test(key)) warning = '请前往 Settings → Extensions → Magpie Connector → Plugin options 设置 Gateway URL 和 API Key。';
     const previous = await load(dir, 'gateway.json');
     const binding = target => createHmac('sha256', key).update(target).digest('hex');

@@ -20,10 +20,12 @@ test('only native plugin options collect the URL and secret', async () => {
   assert.doesNotMatch(await readFile(contributes.page.entry, 'utf8'), /<form|type="password"/i);
 });
 
-test('normalizes gateway URLs and rejects unsafe credential destinations', () => {
+test('accepts HTTP and HTTPS on any host and rejects embedded credentials and unsupported schemes', () => {
   assert.equal(gateway('https://example.org/proxy/'), 'https://example.org/proxy/v1');
   assert.equal(gateway('http://127.0.0.1:3425/v1/'), 'http://127.0.0.1:3425/v1');
-  for (const url of ['http://example.org', 'https://user@example.org', 'https://example.org?token=x']) {
+  assert.equal(gateway('http://example.org'), 'http://example.org/v1');
+  assert.equal(gateway('http://192.0.2.10:3425/proxy/'), 'http://192.0.2.10:3425/proxy/v1');
+  for (const url of ['ftp://example.org', 'http://user@example.org', 'https://example.org?token=x', 'http://example.org#fragment']) {
     assert.throws(() => gateway(url));
   }
 });

@@ -23,7 +23,7 @@
 
 ![扩展详情的 Plugin options 中提供 Gateway URL 和 API Key](docs/screenshots/options.webp)
 
-只连接可信网关，例如 `https://gateway.example.com/v1`。省略 `/v1` 时会自动补全。本机可使用 `http://127.0.0.1:3425/v1`，其他地址需要 HTTPS。地址相对于运行 OpenCode 的机器。
+网关支持 HTTP 和 HTTPS，域名和 IP 地址均可，例如 `http://gateway.example.com:3425/v1`。省略 `/v1` 时会自动补全。地址相对于运行 OpenCode 的机器。HTTP 会明文传输 Key 和请求内容，请仅在可信网络中使用。
 
 **从 1.2.0 升级**：在 Plugin options 重新填写地址和 Key。已有模型偏好继续保留。更换网关前先清除旧 Key，再保存新地址和新 Key。
 
