@@ -11,7 +11,8 @@ Magpie Connector 是独立的 OpenChamber 扩展。Gateway URL 和 API Key 在�
 默认假设 OCB 宿主实现正常。测试聚焦插件逻辑与用户交互，无需启动完整宿主或复刻它的行为。
 
 - 配置页挂载 OCB 的 `ExtensionPluginOptionsSection` 和实际清单字段。对扩展页只模拟 SDK 主题、页面上下文和服务调用边界，加载实际的 `page/index.html`、`page/app.js` 与样式。使用合成网关响应和隔离凭据，操作真实控件。在 Chromium 的 `sandbox="allow-scripts"` 中验证模型编辑，不依赖表单提交。
-- 对侧栏只模拟容器宽度、主题、Usage 数据与必要的 store。将插件产生的结果交给 OCB 的 `WorkStatusUsageSection` 原组件渲染。缺少宿主源码时明确说明，不能用手绘卡片冒充实际效果。
+- 对侧栏只模拟容器宽度、主题、Usage 数据与必要的 store。从实际清单读取 `quota.providers`，将插件产生的结果交给 OCB 的 `WorkStatusUsageSection` 原组件渲染，核对选中 Magpie 模型时的标题摘要。缺少宿主源码时明确说明，不能用手绘卡片冒充实际效果。
+- 检查模型显隐时，同时打开多个 OpenCode 目录，在每个目录核对实际模型列表。
 - 验收用量展示时，把扩展页、侧栏和 Settings → Usage 放在同一组截图中，按位置切换。设置页挂载 OCB 的 `UsagePage` 和 `UsageCard`，检查有无 Quotas 权限及切换侧栏显示选项时的效果。
 - 按渲染位置、交互时机和场景截图给用户验收。覆盖首次配置、Key 失效与更换、模型编辑及隐藏恢复。侧栏分别展示折叠、展开、部分数据可用。改动只涉及部分行为时，选择相关场景即可。
 - 检查请求次数和操作后的实际结果。逐张查看截图，确保无裁切、溢出和隐私数据。临时验收截图放在仓库外，在回复中紧邻对应结论展示，标明模拟范围和未验证项。README 使用的示例图只用合成数据，压缩后放入 `docs/screenshots/`。

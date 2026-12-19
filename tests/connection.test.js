@@ -16,7 +16,7 @@ test('only native plugin options collect the URL and secret', async () => {
   assert.deepEqual(fields.map(field => field.id), ['gatewayURL', 'apiKey']);
   assert.equal(fields[1].secret, true);
   assert.equal(fields[1].default, undefined);
-  assert.deepEqual(contributes.quota.providers, []);
+  assert.deepEqual(contributes.quota.providers, [plugin.id]);
   assert.doesNotMatch(await readFile(contributes.page.entry, 'utf8'), /<form|type="password"/i);
 });
 
@@ -114,6 +114,24 @@ test('plugin options bind credentials to a gateway and retain model preferences 
   await post('/edit', { id: '*', hidden: false });
   assert.equal(current().models[0].name, 'Custom');
   assert.equal(current().models[0].limit.context, 100000);
+  // The service sends edits to the most recently opened location only.
+  const first = current;
+  const closeFirst = close;
+  t.after(closeFirst);
+  close = await plugin.setup(ctx);
+  assert.equal((await post('/status')).models.length, 1);
+  async function expectBoth(count) {
+    for (let i = 0; i < 100 && first().models.length !== count; i++) await delay(20);
+    assert.equal(first().models.length, count);
+    assert.equal(current().models.length, count);
+  }
+  const beforeEdits = hits.length;
+  await post('/edit', { id: 'codex/demo', hidden: true });
+  await expectBoth(0);
+  await post('/edit', { id: 'codex/demo', hidden: false });
+  await expectBoth(1);
+  assert.equal(first().models[0].name, 'Custom');
+  assert.equal(hits.length, beforeEdits);
   status = 503;
   assert.equal((await post('/refresh')).models.length, 1);
   status = 401;

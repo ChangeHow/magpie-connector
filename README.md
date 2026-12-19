@@ -50,7 +50,9 @@ OpenChamber 将 Key 作为秘密选项保存。网关验证通过后，插件还
 
 # 侧栏和 Usage 设置
 
-在 **Settings → Usage → Magpie Connector** 勾选 **Show in work status panel**，就能在对话侧栏查看用量。折叠时显示摘要，展开后可查看各时间窗口的剩余额度。
+在 **Settings → Usage → Magpie Connector** 勾选 **Show in work status panel**，就能在对话侧栏查看用量。选用 Magpie 模型时，Usage 标题显示对应的用量摘要，展开后可查看各时间窗口的剩余额度。
+
+从 1.2.1 或 1.2.2 升级后，请在 Extensions 重新批准扩展权限。OCB 通过 `magpie-connector` 将用量与当前模型关联，同时会把该提供商的 OpenCode 凭据交给扩展服务。服务仍通过插件查询用量。
 
 | 侧栏展开 | 侧栏折叠 |
 | --- | --- |

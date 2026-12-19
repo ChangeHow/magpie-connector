@@ -1,6 +1,6 @@
 {
   "name": "magpie-connector",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -59,7 +59,7 @@
         ]
       },
       "quota": {
-        "providers": []
+        "providers": ["magpie-connector"]
       }
     }
   }

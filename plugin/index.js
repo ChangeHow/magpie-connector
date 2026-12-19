@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { isAbsolute, join } from 'node:path';
+import { watch } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { createHmac } from 'node:crypto';
 import { listen, load, save } from '../bridge.js';
@@ -40,7 +41,7 @@ export default {
     if (!key && previous) await save(dir, 'gateway.json', {});
     const configured = !warning;
     if (configured) await save(dir, 'gateway.json', { url, binding: binding(url) });
-    let prefs = await load(dir, 'models.json') ?? {};
+    let prefs = {};
     let current = { info, models: [] };
     let routes = new Set(), models = [], sourceConnection;
     await ctx.integration.transform(editor => {
@@ -141,6 +142,14 @@ export default {
     }
 
     async function handle(path, input) {
+      if (path === '/preferences' || path === '/refresh' || path === '/edit') {
+        const saved = await load(dir, 'models.json') ?? {};
+        if (!isDeepStrictEqual(saved, prefs)) {
+          prefs = saved;
+          await publish();
+        }
+        if (path === '/preferences') return;
+      }
       if (path === '/catalog') return publish();
       if (path === '/credential') {
         if (sourceConnection && !await matchingConnection()) await clear('凭据已变更，请检查 Plugin options 后刷新。');
@@ -162,6 +171,11 @@ export default {
       return task;
     }
     const close = await listen(dir, run);
+    // Each OpenCode location owns a catalog. Atomic saves replace the file, so watch its directory.
+    const watcher = watch(dir, { signal }, (_, name) => {
+      if (!name || name === 'models.json') void run('/preferences');
+    });
+    watcher.on('error', () => console.warn('Magpie model preferences will sync on refresh'));
     const update = () => run('/refresh');
     const timer = setInterval(update, 600000);
     void (async () => {
