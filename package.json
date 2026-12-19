@@ -1,0 +1,59 @@
+{
+  "name": "magpie-connector",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build": "esbuild page/main.js --bundle --minify --format=esm --outfile=page/app.js"
+  },
+  "devDependencies": {
+    "@openchamber/sdk": "2.10.3-canary.20261218.63",
+    "esbuild": "0.25.12",
+    "lucide": "0.468.0"
+  },
+  "openchamber": {
+    "apiVersion": 1,
+    "engines": {
+      "openchamber": ">=2.10.3"
+    },
+    "contributes": {
+      "panel": {
+        "id": "magpie-connector",
+        "name": "Magpie Connector",
+        "icon": "magpie.svg"
+      },
+      "page": {
+        "entry": "page/index.html",
+        "title": "Magpie Connector"
+      },
+      "providerLogos": {
+        "magpie-connector": "magpie.svg"
+      },
+      "opencodePlugin": {
+        "entry": "plugin",
+        "options": [
+          {
+            "id": "dataDir",
+            "type": "string",
+            "label": "Service data directory",
+            "description": "Managed automatically. Open Magpie Connector in Extension pages to connect and manage models."
+          }
+        ]
+      },
+      "service": {
+        "entry": "service.js",
+        "runtime": "host",
+        "provides": [
+          "quota"
+        ]
+      },
+      "quota": {
+        "providers": [
+          "magpie-connector"
+        ]
+      }
+    }
+  }
+}
