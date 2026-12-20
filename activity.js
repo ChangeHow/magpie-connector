@@ -52,9 +52,14 @@ export async function readActivity(url, key, fetchImpl = fetch) {
       if (seen.has(date)) {
         day.value = 0;
         day.known = false;
+        delete day.tokens;
       } else if (Number.isSafeInteger(point.calls) && point.calls >= 0) {
         day.value = point.calls;
         day.known = true;
+        if ([point.input, point.output].every(n => Number.isSafeInteger(n) && n >= 0)
+          && Number.isSafeInteger(point.input + point.output)) {
+          day.tokens = point.input + point.output;
+        }
       }
       seen.add(date);
     }

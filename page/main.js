@@ -1,10 +1,11 @@
 import { connectHost } from '@openchamber/sdk';
 import { applyHostReady } from '@openchamber/sdk/ui';
-import { showSummary, setTheme } from './summary.js';
+import { setupSummary, setTheme } from './summary.js';
 
 const host = connectHost();
 const $ = id => document.getElementById(id);
 const main = document.querySelector('main');
+const showSummary = setupSummary(request, icon);
 let mounted = false;
 
 function node(tag, text, className) {
@@ -29,7 +30,7 @@ async function update(path, body = {}) {
     const { error, warning, connected, models } = await request(path, body);
     $('message').textContent = error || warning || '';
     if (error) return;
-    if (connected && $('summary').hidden) showSummary(request);
+    if (connected && $('summary').hidden) showSummary();
     $('summary').hidden = !connected;
     $('models').hidden = !connected;
     $('bulk').hidden = !connected;

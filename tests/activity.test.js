@@ -92,3 +92,34 @@ test('the total deadline leaves unrequested history unknown', async t => {
   assert.ok(days.some(day => !day.known));
   assert.deepEqual(days.at(-1), { date: '2028-03-01', value: 0, known: true });
 });
+
+test('known days expose only valid input plus output tokens from the existing series', async () => {
+  let hits = 0;
+  const { days } = await readActivity(base, 'synthetic', async url => {
+    hits++;
+    const period = new URL(url).searchParams.get('period');
+    const page = ledger(period, '2028-03-01');
+    if (period === '30d') {
+      Object.assign(page.series.find(point => point.time.startsWith('2028-02-29')),
+        { input: 100, output: 40, cache_read: 500, cache_write: 200, account: 'private@example.com' });
+      Object.assign(page.series.find(point => point.time.startsWith('2028-02-28')), { input: 0, output: 0 });
+      Object.assign(page.series.find(point => point.time.startsWith('2028-02-27')), { input: 4 });
+      Object.assign(page.series.find(point => point.time.startsWith('2028-02-26')), { input: -1, output: 9 });
+      Object.assign(page.series.find(point => point.time.startsWith('2028-02-25')), { input: Number.MAX_SAFE_INTEGER, output: 1 });
+      const duplicate = page.series.find(point => point.time.startsWith('2028-02-24'));
+      Object.assign(duplicate, { input: 2, output: 3 });
+      page.series.splice(page.series.indexOf(duplicate) + 1, 0, { ...duplicate });
+    }
+    return Response.json(page);
+  });
+  const day = date => days.find(item => item.date === date);
+  assert.equal(hits, 7);
+  assert.deepEqual(day('2028-02-29'), { date: '2028-02-29', value: 12, known: true, tokens: 140 });
+  assert.equal(day('2028-02-28').tokens, 0);
+  for (const date of ['2028-02-27', '2028-02-26', '2028-02-25']) {
+    assert.equal(day(date).known, true);
+    assert.equal(Object.hasOwn(day(date), 'tokens'), false);
+  }
+  assert.deepEqual(day('2028-02-24'), { date: '2028-02-24', value: 0, known: false });
+  assert.doesNotMatch(JSON.stringify(days), /private|synthetic|cache_read|cache_write/);
+});

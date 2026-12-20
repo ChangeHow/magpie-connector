@@ -15,7 +15,13 @@ new ResizeObserver(([entry]) => {
   if (values) renderChart();
 }).observe($('calendar'));
 const colors = [1, 2, 3, 4].map(level => `var(--activity-${level})`);
-const describe = day => `${day.date} · ${day.known ? `${day.value.toLocaleString('zh-CN')} 次调用` : '暂无数据'}`;
+const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 });
+function describe(day) {
+  if (!day.known) return `${day.date} · 暂无数据`;
+  const tokens = day.meta == null ? '—' : compact.format(day.meta);
+  const calls = day.value < 1000 ? day.value : `${+(day.value / 1000).toFixed(2)}k`;
+  return `${day.date}\n${tokens} Token · ${calls} 次调用`;
+}
 let values, theme;
 
 export function setTheme(mode) {
@@ -40,7 +46,7 @@ function renderChart() {
 
 function calendar({ days }) {
   if (!days?.some(day => day.known)) throw Error();
-  values = days;
+  values = days.map(({ date, value, known, tokens }) => ({ date, value, known, meta: tokens }));
   const total = days.reduce((sum, day) => sum + (day.known ? day.value : 0), 0);
   const partial = days.some(day => !day.known);
   $('activity-total').textContent = `近 ${weeks} 周 · ${partial ? '已记录 ' : ''}${total.toLocaleString('zh-CN')} 次`;
@@ -82,6 +88,11 @@ function overview({ quota, speed }) {
     }
     limits.append(item);
   }
+  if (windows['5h']?.usedPercent == null) {
+    const item = metric('5 小时', '不可用');
+    item.className = 'unavailable';
+    limits.append(item);
+  }
   const stats = document.createElement('div');
   stats.className = 'stats';
   stats.append(
@@ -93,11 +104,38 @@ function overview({ quota, speed }) {
   $('usage').replaceChildren(limits, stats);
 }
 
-export function showSummary(request) {
-  values = null;
-  $('plan').textContent = $('activity-total').textContent = '';
-  $('usage').textContent = '正在读取…';
-  chart.render('正在读取…');
-  request('/overview').then(overview).catch(() => { $('usage').textContent = '暂无用量数据'; });
-  request('/activity').then(calendar).catch(() => chart.render('暂无逐日调用数据'));
+export function setupSummary(request, icon) {
+  function section(title, path, render, unavailable) {
+    const button = icon('RefreshCw', `刷新${$(title).textContent}`, refresh);
+    $(title).after(button);
+    async function refresh() {
+      if (button.disabled) return;
+      button.disabled = true;
+      try {
+        render(await request(path));
+      } catch {
+        unavailable();
+      } finally {
+        button.disabled = false;
+      }
+    }
+    return refresh;
+  }
+  const refreshCalendar = section('activity-title', '/activity', calendar, () => {
+    values = null;
+    $('activity-total').textContent = '';
+    chart.render('暂无逐日调用数据');
+  });
+  const refreshUsage = section('usage-title', '/overview', overview, () => {
+    $('plan').textContent = '';
+    $('usage').textContent = '暂无用量数据';
+  });
+  return () => {
+    values = null;
+    $('plan').textContent = $('activity-total').textContent = '';
+    $('usage').textContent = '正在读取…';
+    chart.render('正在读取…');
+    refreshCalendar();
+    refreshUsage();
+  };
 }

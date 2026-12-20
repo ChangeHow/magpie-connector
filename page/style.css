@@ -18,10 +18,10 @@ h1,h2 { font-weight: 600 }
   display: flex;
   gap: 8px;
   --activity-empty: color-mix(in oklab, var(--oc-muted-surface) 65%, var(--oc-border));
-  --activity-1: color-mix(in oklab, var(--oc-warning) 32%, var(--activity-empty));
-  --activity-2: color-mix(in oklab, var(--oc-warning) 68%, var(--activity-empty));
-  --activity-3: var(--oc-warning);
-  --activity-4: color-mix(in oklab, var(--oc-warning) 68%, var(--oc-fg));
+  --activity-1: color-mix(in oklab, var(--oc-primary) 32%, var(--activity-empty));
+  --activity-2: color-mix(in oklab, var(--oc-primary) 68%, var(--activity-empty));
+  --activity-3: var(--oc-primary);
+  --activity-4: color-mix(in oklab, var(--oc-primary) 68%, var(--oc-fg));
   --heatmap-label: var(--oc-muted);
   --heatmap-tooltip-bg: var(--oc-elevated);
   --heatmap-tooltip-text: var(--oc-elevated-fg);
@@ -29,20 +29,23 @@ h1,h2 { font-weight: 600 }
   --heatmap-tooltip-shadow: 0 4px 14px color-mix(in srgb, var(--oc-fg) 12%, transparent);
 }
 #calendar .heatmap__cell-slot:focus-visible { outline-color: var(--oc-focus) }
+#calendar .heatmap__tooltip { white-space: pre-line }
 #usage { border-block: 1px solid var(--oc-border); padding-block: 14px }
 .limits, .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px }
 .limits:not(:empty) { margin-bottom: 14px }
 .limits > div { display: grid; grid-template-columns: 1fr auto; align-items: baseline }
-.limits progress { grid-column: 1 / -1; appearance: none; width: 100%; height: 6px; border: 0; margin: 6px 0; overflow: hidden; border-radius: 4px }
+.limits .unavailable { color: var(--oc-muted); align-content: start }
+.limits .unavailable::after { content: ""; background: repeating-linear-gradient(135deg, var(--oc-border) 0 4px, var(--oc-muted-surface) 4px 8px) }
+.limits progress, .limits .unavailable::after { grid-column: 1 / -1; appearance: none; width: 100%; height: 6px; border: 0; margin: 6px 0; overflow: hidden; border-radius: 4px }
 .limits progress::-webkit-progress-bar { background: var(--oc-border) }
-.limits progress::-webkit-progress-value { background: var(--oc-success) }
+.limits progress::-webkit-progress-value { background: var(--oc-primary) }
 .limits small:last-child { grid-column: 1 / -1 }
 .stats { grid-template-columns: 1.3fr 1.2fr 1fr 1fr }
 .stats > div { overflow-wrap: anywhere }
 @media (max-width: 680px) {
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 }
-.model-title { display: flex; align-items: center; gap: 5px }
+.section-title { display: flex; align-items: center; gap: 5px }
 small { font-size: 12px; font-weight: 400; color: var(--oc-muted) }
 #message { color: var(--oc-warning-text) }
 #message:empty, [hidden] { display: none }
@@ -60,6 +63,11 @@ input:focus-visible, button:focus-visible { outline: 2px solid var(--oc-focus) }
 .tools small { margin-right: 6px }
 .icon { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; color: var(--oc-muted); background: transparent }
 .icon svg { width: 14px; height: 14px; stroke-width: 1.7 }
+.icon:disabled { cursor: wait; opacity: .6 }
+@media (prefers-reduced-motion: no-preference) {
+  .icon:disabled svg { animation: refresh 1s linear infinite }
+}
+@keyframes refresh { to { transform: rotate(360deg) } }
 #bulk { flex-wrap: nowrap; color: var(--oc-muted); font-size: 12px }
 #bulk[hidden] { display: none }
 .bulk-action { padding: 0; border: 0; color: inherit; background: transparent }
