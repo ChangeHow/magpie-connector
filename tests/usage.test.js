@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readUsage } from '../usage.js';
+import { readOverview, readUsage } from '../usage.js';
 
 const base = 'https://gateway.example/v1';
 const today = { calls: 7, input: 123, output: 45, cost: 0.12345, unpriced: 2 };
@@ -20,14 +20,14 @@ test('maps the latest subscription quota and daily ledger without mixing key bud
   const quotas = { data: [
     { provider: 'codex', kind: 'subscription', plan: 'old', windows: [{ name: '5 hours', used: 99 }] },
     { provider: 'codex', kind: 'key', last: true, windows: [{ name: '5 hours', used: 98 }] },
-    { provider: 'codex', kind: 'subscription', last: true, plan: 'Plus', balance: '$12.40', windows: [
+    { provider: 'codex', kind: 'subscription', last: true, plan: 'pro_lite', balance: '$12.40', windows: [
       { name: '5 hours', used: 42, resetsAt: '2030-01-02T00:00:00Z' },
       { name: 'Weekly', used: 12, resetsAt: '2030-01-09T00:00:00Z' },
     ] },
   ] };
   const result = await readUsage(`${base}/`, 'secret', fixture(response(quotas)));
   assert.equal(result.ok, true);
-  assert.equal(result.planLabel, 'Plus');
+  assert.equal(result.planLabel, 'Pro Lite');
   assert.deepEqual(result.usage.windows['5h'], { usedPercent: 42, windowSeconds: 18000, resetAt: Date.parse('2030-01-02T00:00:00Z') });
   assert.deepEqual(result.usage.windows.weekly, { usedPercent: 12, windowSeconds: 604800, resetAt: Date.parse('2030-01-09T00:00:00Z') });
   assert.deepEqual(result.usage.windows.credits_balance, { usedPercent: null, valueLabel: '$12.40' });
@@ -86,4 +86,29 @@ test('preserves quotas on ledger failure and never returns upstream identifiers 
   assert.equal(failed.ok, false);
   assert.doesNotMatch(JSON.stringify(failed), /secret/);
   assert.equal((await readUsage(base, '')).configured, false);
+});
+
+test('overview reuses today totals for measured median speed and mean first-token wait', async () => {
+  const requests = [];
+  const data = { ...today, timed: 4, ttft_ms: 4000, decode_n: 4,
+    rates: { s: { 600: 1, 610: 2, 620: 1 } }, account: 'person@example.com' };
+  const result = await readOverview(base, 'secret', async (url, options) => {
+    requests.push(url);
+    return fixture(response({}, 403), data)(url, options);
+  });
+  assert.equal(result.quota.ok, true);
+  assert.equal(result.speed.ttftMs, 1000);
+  assert.ok(Math.abs(result.speed.tps - Math.exp((610 - 400 + 0.5) * Math.log(1.02))) < 1e-9);
+  assert.equal(requests.length, 2);
+  assert.doesNotMatch(JSON.stringify(result), /person@example\.com|secret/);
+});
+
+test('overview returns no invented speed when timing data is unavailable', async () => {
+  const quotas = () => response({ data: [] });
+  assert.deepEqual((await readOverview(base, 'secret', fixture(quotas()))).speed, { tps: null, ttftMs: null });
+  assert.deepEqual((await readOverview(base, '', () => { throw Error('unexpected'); })).speed, { tps: null, ttftMs: null });
+  const single = { ...today, timed: 1, ttft_ms: 250, decode_n: 1, decode_out: 80, decode_ms: 2000 };
+  assert.deepEqual((await readOverview(base, 'secret', fixture(quotas(), single))).speed, { tps: 40, ttftMs: 250 });
+  const incomplete = { ...single, decode_n: 2, rates: { s: { 600: 1 } } };
+  assert.equal((await readOverview(base, 'secret', fixture(quotas(), incomplete))).speed.tps, null);
 });

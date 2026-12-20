@@ -4,11 +4,45 @@ main { max-width: 800px; margin: auto; padding: clamp(14px,4vw,36px) }
 header, .line, footer, #bulk, .tools { display: flex; align-items: center; gap: 5px; flex-wrap: wrap }
 header, .line, footer { justify-content: space-between }
 header { gap: 12px }
-img { width: 36px; background: white; border-radius: 10px; padding: 4px }
+.logo { width: 36px; height: 36px; background: currentColor; mask: url(../magpie.svg) center / 28px no-repeat }
 h1 { font-size: 18px; margin: 0 auto 0 0 }
 h2 { font-size: 14px; margin: 0 }
 h1,h2 { font-weight: 600 }
-#models > .line { margin: 26px 0 10px }
+.model-heading { margin: 26px 0 10px }
+#summary section { margin-top: 24px; font-size: 13px; font-variant-numeric: tabular-nums }
+#summary .line { margin-bottom: 10px }
+#calendar .heatmap__row-labels { width: var(--weekday-width); margin: 0; padding-right: 8px }
+#calendar .heatmap__row-label { justify-content: flex-start }
+#calendar .heatmap__legend { justify-content: flex-end }
+#calendar .heatmap {
+  display: flex;
+  gap: 8px;
+  --activity-empty: color-mix(in oklab, var(--oc-muted-surface) 65%, var(--oc-border));
+  --activity-1: color-mix(in oklab, var(--oc-warning) 32%, var(--activity-empty));
+  --activity-2: color-mix(in oklab, var(--oc-warning) 68%, var(--activity-empty));
+  --activity-3: var(--oc-warning);
+  --activity-4: color-mix(in oklab, var(--oc-warning) 68%, var(--oc-fg));
+  --heatmap-label: var(--oc-muted);
+  --heatmap-tooltip-bg: var(--oc-elevated);
+  --heatmap-tooltip-text: var(--oc-elevated-fg);
+  --heatmap-tooltip-border: var(--oc-border);
+  --heatmap-tooltip-shadow: 0 4px 14px color-mix(in srgb, var(--oc-fg) 12%, transparent);
+}
+#calendar .heatmap__cell-slot:focus-visible { outline-color: var(--oc-focus) }
+#usage { border-block: 1px solid var(--oc-border); padding-block: 14px }
+.limits, .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px }
+.limits:not(:empty) { margin-bottom: 14px }
+.limits > div { display: grid; grid-template-columns: 1fr auto; align-items: baseline }
+.limits progress { grid-column: 1 / -1; appearance: none; width: 100%; height: 6px; border: 0; margin: 6px 0; overflow: hidden; border-radius: 4px }
+.limits progress::-webkit-progress-bar { background: var(--oc-border) }
+.limits progress::-webkit-progress-value { background: var(--oc-success) }
+.limits small:last-child { grid-column: 1 / -1 }
+.stats { grid-template-columns: 1.3fr 1.2fr 1fr 1fr }
+.stats > div { overflow-wrap: anywhere }
+@media (max-width: 680px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+.model-title { display: flex; align-items: center; gap: 5px }
 small { font-size: 12px; font-weight: 400; color: var(--oc-muted) }
 #message { color: var(--oc-warning-text) }
 #message:empty, [hidden] { display: none }
@@ -18,7 +52,7 @@ button { cursor: pointer }
 .icon:hover { background: var(--oc-hover) }
 label { display: grid; gap: 5px; margin-bottom: 12px; font-size: 13px }
 input, button { border-radius: 6px; font: inherit; padding: 6px 10px; border: 1px solid var(--oc-border); background: var(--oc-bg); color: inherit; min-width: 0 }
-input:focus-visible { outline: 2px solid var(--oc-focus) }
+input:focus-visible, button:focus-visible { outline: 2px solid var(--oc-focus) }
 .apply { background: var(--oc-primary); color: var(--oc-primary-fg) }
 .item > .line { padding: 9px 0; font-size: 13px; flex-wrap: nowrap }
 .item .label { overflow-wrap: anywhere }
@@ -26,6 +60,10 @@ input:focus-visible { outline: 2px solid var(--oc-focus) }
 .tools small { margin-right: 6px }
 .icon { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; color: var(--oc-muted); background: transparent }
 .icon svg { width: 14px; height: 14px; stroke-width: 1.7 }
+#bulk { flex-wrap: nowrap; color: var(--oc-muted); font-size: 12px }
+#bulk[hidden] { display: none }
+.bulk-action { padding: 0; border: 0; color: inherit; background: transparent }
+.bulk-action:hover { color: var(--oc-fg) }
 .dim { opacity: .5 }
 footer { margin-top: 12px; font-size: 13px }
 main[aria-busy=true] { opacity: .72 }

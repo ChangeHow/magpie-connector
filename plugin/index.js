@@ -4,7 +4,8 @@ import { watch } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { createHmac } from 'node:crypto';
 import { listen, load, save } from '../bridge.js';
-import { readUsage } from '../usage.js';
+import { readOverview, readUsage } from '../usage.js';
+import { readActivity } from '../activity.js';
 import { id, inventory } from './models.js';
 
 export function gateway(value) {
@@ -166,6 +167,8 @@ export default {
     let queue = Promise.resolve();
     function run(path, input) {
       if (path === '/usage') return readUsage(url, configured ? key : null);
+      if (path === '/overview') return readOverview(url, configured ? key : null);
+      if (path === '/activity') return readActivity(url, configured ? key : null);
       const task = queue.then(() => !signal.aborted && handle(path, input));
       queue = task.catch(() => { if (!signal.aborted) console.warn('Magpie sync failed'); });
       return task;
@@ -176,15 +179,13 @@ export default {
       if (!name || name === 'models.json') void run('/preferences');
     });
     watcher.on('error', () => console.warn('Magpie model preferences will sync on refresh'));
-    const update = () => run('/refresh');
-    const timer = setInterval(update, 600000);
     void (async () => {
       for await (const event of ctx.event.subscribe({ signal })) {
         if (event.type === 'model.updated' && routes.size) void run('/catalog');
         if (event.type.startsWith('credential.') && event.data?.integrationID === id) void run('/credential');
       }
     })().catch(() => {});
-    void update();
-    return () => { controller.abort(); clearInterval(timer); close(); };
+    void run('/refresh');
+    return () => { controller.abort(); close(); };
   },
 };

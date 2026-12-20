@@ -4,7 +4,7 @@
 
 [从 Git 安装](#从-git-安装) · [模型与额度](#模型与额度) · [侧栏和 Usage 设置](#侧栏和-usage-设置)
 
-![Magpie Connector 扩展页显示可用模型及上下文上限](docs/screenshots/extension.webp)
+![Magpie Connector 扩展页显示每日调用热力图、Usage 和模型列表](docs/screenshots/extension.webp)
 
 截图使用模拟网关和示例数据。实际模型、权限和额度取决于你的 Key。
 
@@ -31,8 +31,10 @@ OpenChamber 将 Key 作为秘密选项保存。网关验证通过后，插件还
 
 # 模型与额度
 
+- 扩展页顶部的日历按网关当地日期显示近 53 周的调用次数，每列从周日开始。方格和间距随窗口宽度调整，窄屏也能一次看到全部 53 周。悬停查看日期和次数。缺失记录标为「暂无数据」，不计作零次调用。
+- 下方的 Usage 显示套餐、剩余额度、今日消费和 Token。输出速度取今日有记录请求的中位数，首 Token 等待时间取平均值；缺少测速数据时显示 `—`。
 - 插件读取 `/v1/models`，仅注册 `codex/` 路由。Fast、Ultrafast 和推理选项取决于本地 OpenAI 模型目录。新路由暂用保守的通用参数。
-- 每 10 分钟刷新模型，也可在扩展页手动刷新。用眼睛按钮隐藏或恢复模型，设置按钮可调整名称和上下文。隐藏后该模型停止在此插件中注册，可能影响使用该模型的会话。恢复默认可清除名称和上下文覆盖。
+- 连接时自动加载模型。网关增减模型后，点击模型计数旁的刷新图标更新列表。用眼睛按钮隐藏或恢复模型，铅笔按钮可编辑名称和上下文。隐藏后该模型停止在此插件中注册，可能影响使用该模型的会话。恢复默认可清除名称和上下文覆盖。
 - 401 或 403 时请检查 Key 和访问范围。未开放 Quotas 时，原生 Usage 仍可显示有权读取的今日统计。可请管理员在 Magpie 的 Gateway keys 中为此 Key 开启 Quotas。
 
 参阅 Magpie 的[额度说明](https://usemagpie.ai/docs/zh/quota)与[用量说明](https://usemagpie.ai/docs/zh/usage)。
@@ -51,6 +53,10 @@ OpenChamber 将 Key 作为秘密选项保存。网关验证通过后，插件还
 # 侧栏和 Usage 设置
 
 在 **Settings → Usage → Magpie Connector** 勾选 **Show in work status panel**，就能在对话侧栏查看用量。选用 Magpie 模型时，Usage 标题显示对应的用量摘要，展开后可查看各时间窗口的剩余额度。
+
+在 **Settings → Usage** 左侧可以切换「已用／剩余」和「重置时间／倒计时」。这些设置对所有提供商生效。若列表中没有 Magpie Connector，请在 **Settings → Extensions** 确认扩展已启用并已批准本地服务权限。
+
+设置页标题下方显示网关返回的已识别 Codex 套餐。5 小时和每周额度来自最近使用的 Codex 订阅；今日估算费用、调用次数和输入／输出 Token 来自当前 Key 有权查看的请求记录，可能包含其他模型。
 
 从 1.2.1 或 1.2.2 升级后，请在 Extensions 重新批准扩展权限。OCB 通过 `magpie-connector` 将用量与当前模型关联，同时会把该提供商的 OpenCode 凭据交给扩展服务。服务仍通过插件查询用量。
 

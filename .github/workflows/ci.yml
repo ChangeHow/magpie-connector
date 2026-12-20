@@ -14,5 +14,5 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - run: git diff --exit-code -- page/app.js
+      - run: git diff --exit-code -- page/app.js page/app.css
       - run: bun node_modules/@openchamber/sdk/scripts/check-guest.ts .

@@ -31,6 +31,7 @@ test('accepts HTTP and HTTPS on any host and rejects embedded credentials and un
 });
 
 test('plugin options bind credentials to a gateway and retain model preferences across reloads', async t => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
   const root = await mkdtemp(join(tmpdir(), 'magpie-test-'));
   const dir = join(root, 'guest-data', 'magpie-connector');
   await mkdir(dir, { recursive: true, mode: 0o700 });
@@ -55,7 +56,9 @@ test('plugin options bind credentials to a gateway and retain model preferences 
     if (req.headers.authorization !== `Bearer ${keyValue}`) res.statusCode = 401;
     else if (req.url === '/v1/models') res.statusCode = status;
     else if (req.url === '/v1/magpie/quotas') res.statusCode = 403;
-    else return send({ calls: 3, cost: 1 });
+    else if (req.url === '/v1/magpie/usage/requests?period=today&limit=1') {
+      return send({ calls: 3, cost: 1, timed: 2, ttft_ms: 800, account: keyValue });
+    } else res.statusCode = 403;
     send({ data: [{ id: 'codex/demo' }] });
   }));
   const reserve = createServer().listen(0, '127.0.0.1');
@@ -98,13 +101,25 @@ test('plugin options bind credentials to a gateway and retain model preferences 
   const state = await post('/status');
   assert.equal(state.connected, true);
   assert.deepEqual(hits, ['/v1/models']);
+  t.mock.timers.tick(600000);
+  await post('/status');
+  assert.deepEqual(hits, ['/v1/models']);
+  assert.equal((await post('/refresh')).models.length, 1);
+  assert.deepEqual(hits, ['/v1/models', '/v1/models']);
   assert.ok(!JSON.stringify(current()).includes(keyValue));
   assert.ok(!JSON.stringify(state).includes(keyValue));
   assert.ok(!(await readFile(join(dir, 'gateway.json'), 'utf8')).includes(keyValue));
   assert.equal(key, keyValue);
   assert.ok((await post('/usage')).error);
   const quota = () => post('/quota', { v: 1, method: 'usage.read', input: { credentials: {} } });
-  assert.match((await quota()).data.usage.windows.today.valueLabel, /3 calls/);
+  const native = (await quota()).data;
+  assert.match(native.usage.windows.today.valueLabel, /3 calls/);
+  const overview = await post('/overview');
+  assert.deepEqual(overview.quota, native);
+  assert.equal(overview.speed.ttftMs, 400);
+  assert.ok(!JSON.stringify(overview).includes(keyValue));
+  assert.deepEqual(await post('/activity'), { days: null });
+  assert.equal(hits.at(-1), '/v1/magpie/usage/requests?period=30d&limit=1');
   await post('/edit', { id: 'codex/demo', name: 'Custom', context: 100000 });
   await post('/edit', { id: '*', hidden: true });
   assert.equal(current().models.length, 0);

@@ -4,16 +4,26 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Magpie Connector</title>
+  <link rel="stylesheet" href="./app.css">
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
   <main>
-    <header><img src="../magpie.svg" alt=""><h1>Magpie Connector</h1><div id="actions"></div></header>
+    <header><span class="logo" aria-hidden="true"></span><h1>Magpie Connector</h1></header>
     <p id="message" role="status">正在读取模型…</p>
+    <div id="summary" hidden>
+      <section aria-labelledby="activity-title">
+        <div class="line"><h2 id="activity-title">每日调用</h2><small id="activity-total"></small></div>
+        <div id="calendar"></div>
+      </section>
+      <section aria-labelledby="usage-title">
+        <div class="line"><h2 id="usage-title">Usage</h2><small id="plan"></small></div>
+        <div id="usage"></div>
+      </section>
+    </div>
+    <div class="line model-heading"><div class="model-title"><h2>可用模型 <small id="count"></small></h2><div id="actions"></div></div><div id="bulk" hidden></div></div>
     <div id="models" hidden>
-      <div class="line"><h2>可用模型 <small id="count"></small></h2><div id="bulk"></div></div>
       <div id="list"></div>
-      <footer><small>每 10 分钟自动刷新模型</small></footer>
     </div>
   </main>
   <script type="module" src="./app.js"></script>

@@ -1,6 +1,6 @@
 import { connectHost } from '@openchamber/sdk';
-import { applyHostReady, mountButton } from '@openchamber/sdk/ui';
-import { createElement, Eye, EyeOff, SlidersHorizontal } from 'lucide';
+import { applyHostReady } from '@openchamber/sdk/ui';
+import { showSummary, setTheme } from './summary.js';
 
 const host = connectHost();
 const $ = id => document.getElementById(id);
@@ -14,8 +14,10 @@ function node(tag, text, className) {
   return el;
 }
 
-function action(parent, label, onClick) {
-  mountButton(parent, { label, variant: 'outline', size: 'xs', onClick });
+async function request(path, body = {}) {
+  const result = await host.serviceRequest({ method: 'POST', path, body: JSON.stringify(body) });
+  if (result.status !== 200) throw Error();
+  return JSON.parse(result.body);
 }
 
 async function update(path, body = {}) {
@@ -24,14 +26,15 @@ async function update(path, body = {}) {
   main.setAttribute('aria-busy', 'true');
   $('message').textContent = '';
   try {
-    const result = await host.serviceRequest({ method: 'POST', path, body: JSON.stringify(body) });
-    if (result.status !== 200) throw Error();
-    const { error, warning, connected, models } = JSON.parse(result.body);
+    const { error, warning, connected, models } = await request(path, body);
     $('message').textContent = error || warning || '';
     if (error) return;
+    if (connected && $('summary').hidden) showSummary(request);
+    $('summary').hidden = !connected;
     $('models').hidden = !connected;
+    $('bulk').hidden = !connected;
     $('list').replaceChildren(...models.map(row));
-    $('count').textContent = `${models.filter(m => !m.hidden).length} / ${models.length}`;
+    $('count').textContent = connected ? `${models.filter(m => !m.hidden).length} / ${models.length}` : '';
     if (!models.length) $('list').textContent = '此 Key 没有可用的 Codex 模型。';
   } catch {
     $('message').textContent = '连接服务失败，请检查扩展权限和 OpenCode 状态后刷新。';
@@ -43,9 +46,10 @@ async function update(path, body = {}) {
 
 function icon(name, title, click) {
   const button = node('button', null, 'icon');
+  button.type = 'button';
   button.title = title;
   button.setAttribute('aria-label', title);
-  button.append(createElement(name));
+  button.innerHTML = __ICONS__[name];
   button.onclick = click;
   return button;
 }
@@ -58,7 +62,7 @@ function row({ id, name, limit, hidden, alias, context }) {
   label.title = id;
   const compact = n => n >= 1000 ? `${n / 1000}K` : n;
   tools.append(node('small', `${compact(context || limit.context)} ctx · ${compact(limit.output)} out`),
-    icon(SlidersHorizontal, '模型设置', () => {
+    icon('Pencil', '编辑模型', () => {
       const open = item.querySelector('.editor');
       if (open) return open.remove();
       const editor = node('div', null, 'editor');
@@ -79,7 +83,7 @@ function row({ id, name, limit, hidden, alias, context }) {
       };
       item.append(editor);
     }),
-    icon(hidden ? EyeOff : Eye, hidden ? '显示' : '隐藏', () => update('/edit', { id, hidden: !hidden })));
+    icon(hidden ? 'EyeOff' : 'Eye', hidden ? '显示' : '隐藏', () => update('/edit', { id, hidden: !hidden })));
   line.append(label, tools);
   item.append(line);
   return item;
@@ -87,10 +91,17 @@ function row({ id, name, limit, hidden, alias, context }) {
 
 host.onReady(ctx => {
   applyHostReady(ctx, document.documentElement);
+  setTheme(ctx.theme.mode);
   if (mounted) return;
   mounted = true;
-  action($('actions'), '刷新模型', () => update('/refresh'));
-  action($('bulk'), '全部隐藏', () => update('/edit', { id: '*', hidden: true }));
-  action($('bulk'), '全部显示', () => update('/edit', { id: '*', hidden: false }));
+  $('actions').append(icon('RefreshCw', '刷新模型', () => update('/refresh')));
+  const hide = node('button', '全部隐藏', 'bulk-action');
+  const separator = node('span', '/');
+  const show = node('button', '全部显示', 'bulk-action');
+  hide.type = show.type = 'button';
+  separator.setAttribute('aria-hidden', 'true');
+  hide.onclick = () => update('/edit', { id: '*', hidden: true });
+  show.onclick = () => update('/edit', { id: '*', hidden: false });
+  $('bulk').append(hide, separator, show);
   void update('/status');
 });

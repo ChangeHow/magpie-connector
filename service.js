@@ -15,7 +15,7 @@ server(() => token, async (path, body) => {
       return { ok: false, error: { message: 'Magpie plugin unavailable. Check Plugin options.' } };
     }
   }
-  if (!['/status', '/refresh', '/edit'].includes(path)) return { error: 'Unknown command' };
+  if (!['/status', '/refresh', '/edit', '/overview', '/activity'].includes(path)) return { error: 'Unknown command' };
   try { return await call(dir, path, body); }
   catch { return { error: '插件尚未就绪，请检查扩展的 Plugin options 和内置 OpenCode。' }; }
 }).listen(Number(port), '127.0.0.1');

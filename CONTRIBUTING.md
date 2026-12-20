@@ -9,7 +9,7 @@ npm test
 bun node_modules/@openchamber/sdk/scripts/check-guest.ts .
 ```
 
-`page/main.js` 是页面入口。页面或 SDK 变更后重新构建，连同 `page/app.js` 一起提交。运行时服务和插件使用原生 ESM，不依赖用户安装 npm 包。
+`page/main.js` 是页面入口。页面或 SDK 变更后重新构建，连同 `page/app.js` 和热力图样式 `page/app.css` 一起提交。运行时服务和插件使用原生 ESM，不依赖用户安装 npm 包。
 
 # 提交变更
 
