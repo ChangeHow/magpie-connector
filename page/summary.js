@@ -38,7 +38,7 @@ function renderChart() {
   chart.render(createElement(CalendarHeatmap, {
     values, to: values.at(-1).date, weeks, cellSize, gap, overflow: 'visible',
     showWeekdayLabels: true, style: { '--weekday-width': `${weekdayWidth}px` },
-    colors, emptyColor: 'var(--activity-empty)', 'data-heatmap-theme': theme,
+    colors, emptyColor: 'var(--activity-empty)', unknownOpacity: 0.7, 'data-heatmap-theme': theme,
     showLegend: true, legendLabels: { less: '少', more: '多', unknown: '暂无数据' },
     unitLabel: '次调用', tooltip: describe, cellLabel: describe,
   }));

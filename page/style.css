@@ -14,11 +14,12 @@ h1,h2 { font-weight: 600 }
 #calendar .heatmap__row-labels { width: var(--weekday-width); margin: 0; padding-right: 8px }
 #calendar .heatmap__row-label { justify-content: flex-start }
 #calendar .heatmap__legend { justify-content: flex-end }
+#calendar .heatmap[data-heatmap-theme="dark"] { --empty-fg-weight: 15% }
 #calendar .heatmap {
   display: flex;
   gap: 8px;
-  --activity-empty: color-mix(in oklab, var(--oc-muted-surface) 65%, var(--oc-border));
-  --activity-1: color-mix(in oklab, var(--oc-primary) 32%, var(--activity-empty));
+  --activity-empty: color-mix(in srgb, var(--oc-fg) var(--empty-fg-weight, 11%), var(--oc-bg));
+  --activity-1: color-mix(in oklab, var(--oc-primary) 54%, var(--activity-empty));
   --activity-2: color-mix(in oklab, var(--oc-primary) 68%, var(--activity-empty));
   --activity-3: var(--oc-primary);
   --activity-4: color-mix(in oklab, var(--oc-primary) 68%, var(--oc-fg));
